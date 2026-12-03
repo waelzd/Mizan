@@ -18,6 +18,13 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 export const STATIC_CATEGORY_IDS = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
 
+// Other names people may have typed when adding these categories by hand.
+const DEFAULT_ALIASES: Record<string, string[]> = {
+  haircut: ["hair cut", "haircuts"],
+  mobile: ["mobile", "mobile charges", "mobile recharge", "phone charge"],
+  savings: ["savings", "saving", "money saved", "money save"],
+};
+
 const FALLBACK_CATEGORY_ID = "food";
 
 function uid() {
@@ -173,14 +180,40 @@ export const useFinance = create<FinanceState>()(
         const savedCategories = Array.isArray(saved.categories)
           ? saved.categories
           : [];
-        const savedIds = new Set(savedCategories.map((c) => c.id));
+        const savedExpenses = Array.isArray(saved.expenses)
+          ? saved.expenses
+          : [];
+
+        // If the user had already added one of the new defaults by hand
+        // (e.g. a custom "Haircut"), fold it into the real default so there
+        // are no duplicates, and move its expenses over.
+        const norm = (s: string) => s.trim().toLowerCase();
+        const remap = new Map<string, string>();
+        for (const c of savedCategories) {
+          if (STATIC_CATEGORY_IDS.has(c.id)) continue;
+          const key = norm(c.name);
+          const match = DEFAULT_CATEGORIES.find(
+            (d) =>
+              norm(d.name) === key || (DEFAULT_ALIASES[d.id] ?? []).includes(key),
+          );
+          if (match) remap.set(c.id, match.id);
+        }
+
+        const keptCategories = savedCategories.filter((c) => !remap.has(c.id));
+        const keptIds = new Set(keptCategories.map((c) => c.id));
         const missingDefaults = DEFAULT_CATEGORIES.filter(
-          (c) => !savedIds.has(c.id),
+          (c) => !keptIds.has(c.id),
         );
+
         return {
           ...currentState,
           ...saved,
-          categories: [...savedCategories, ...missingDefaults],
+          categories: [...keptCategories, ...missingDefaults],
+          expenses: savedExpenses.map((e) =>
+            remap.has(e.categoryId)
+              ? { ...e, categoryId: remap.get(e.categoryId)! }
+              : e,
+          ),
         };
       },
       migrate: (persisted: any, version) => {
