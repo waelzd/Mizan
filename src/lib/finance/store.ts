@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Category, Expense, Theme } from "./types";
 import { convertCurrency } from "./format";
+import { dataKey, useProfiles } from "./profiles";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "housing", name: "Housing", color: "#7c5cd6", icon: "home" },
@@ -59,6 +60,39 @@ type FinanceState = {
   clearBudget: (monthKey: string) => void;
 
   resetAll: () => void;
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Per-profile storage adapter                                                */
+/* -------------------------------------------------------------------------- */
+const profileStorage = {
+  getItem: (_name: string): string | null => {
+    try {
+      const active = useProfiles.getState().activeId;
+      if (!active) return null;
+      return localStorage.getItem(dataKey(active));
+    } catch {
+      return null;
+    }
+  },
+  setItem: (_name: string, value: string): void => {
+    try {
+      const active = useProfiles.getState().activeId;
+      if (!active) return;
+      localStorage.setItem(dataKey(active), value);
+    } catch {
+      /* ignore */
+    }
+  },
+  removeItem: (_name: string): void => {
+    try {
+      const active = useProfiles.getState().activeId;
+      if (!active) return;
+      localStorage.removeItem(dataKey(active));
+    } catch {
+      /* ignore */
+    }
+  },
 };
 
 export const useFinance = create<FinanceState>()(
@@ -159,8 +193,6 @@ export const useFinance = create<FinanceState>()(
 
       /* -------------------------------- Reset ------------------------------- */
 
-      // Wipes expenses, custom categories, budgets and currency.
-      // The theme is kept, since it's a UI preference rather than data.
       resetAll: () =>
         set((s) => ({
           expenses: [],
@@ -171,11 +203,10 @@ export const useFinance = create<FinanceState>()(
         })),
     }),
     {
-      name: "fintrack-v1",
+      name: "fintrack-profile",
       version: 4,
-      storage: createJSONStorage(() => localStorage),
-      // Runs on every load: guarantees all default categories exist, even if
-      // the saved data predates them or a migration didn't run.
+      storage: createJSONStorage(() => profileStorage),
+      skipHydration: true, 
       merge: (persistedState, currentState) => {
         const saved = (persistedState ?? {}) as Partial<FinanceState>;
         const savedCategories = Array.isArray(saved.categories)
@@ -185,9 +216,6 @@ export const useFinance = create<FinanceState>()(
           ? saved.expenses
           : [];
 
-        // If the user had already added one of the new defaults by hand
-        // (e.g. a custom "Haircut"), fold it into the real default so there
-        // are no duplicates, and move its expenses over.
         const norm = (s: string) => s.trim().toLowerCase();
         const remap = new Map<string, string>();
         for (const c of savedCategories) {
@@ -256,8 +284,6 @@ export const useFinance = create<FinanceState>()(
         }
 
         if (version < 4) {
-          // Add the new default categories (haircut, mobile, savings)
-          // for users who already have saved data.
           const existing = new Set(
             (persisted.categories ?? []).map((c: Category) => c.id),
           );
