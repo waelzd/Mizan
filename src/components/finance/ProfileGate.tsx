@@ -5,17 +5,17 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { AlertCircle, ArrowLeft, Lock, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Lock, Plus, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useProfiles, type Profile } from "@/lib/finance/profiles";
+import { useProfiles } from "@/lib/finance/profiles";
 import { cn } from "@/lib/utils";
 import { useFinance } from "@/lib/finance/store";
 
 /**
- * Wrap the whole app with this. Until someone picks (or creates) a profile,
- * only the "Who's using Mizan?" screen is shown.
+ * Wrap the whole app with this. Until someone logs in or creates an account,
+ * only the Auth screen is shown.
  */
 export function ProfileGate({ children }: { children: ReactNode }) {
   const ready = useProfiles((s) => s.ready);
@@ -31,97 +31,104 @@ export function ProfileGate({ children }: { children: ReactNode }) {
   }, [init]);
 
   if (!ready) return <div className="min-h-screen bg-background" />;
-  if (!activeId) return <ProfilePicker />;
+  if (!activeId) return <AuthScreen />;
 
   return <Fragment key={activeId}>{children}</Fragment>;
 }
 
-type View = "list" | "pin" | "create";
+type View = "login" | "create";
 
 function cleanPin(value: string) {
   return value.replace(/\D/g, "").slice(0, 6);
 }
 
-function ProfilePicker() {
+function AuthScreen() {
   const profiles = useProfiles((s) => s.profiles);
   const createProfile = useProfiles((s) => s.createProfile);
   const unlock = useProfiles((s) => s.unlock);
   const deleteProfile = useProfiles((s) => s.deleteProfile);
 
-  const [view, setView] = useState<View>(
-    profiles.length === 0 ? "create" : "list",
-  );
-  const [selected, setSelected] = useState<Profile | null>(null);
-  const [pin, setPin] = useState("");
-  const [name, setName] = useState("");
-  const [newPin, setNewPin] = useState("");
+  const [view, setView] = useState<View>("login");
+  
+  // Login state
+  const [loginName, setLoginName] = useState("");
+  const [loginPin, setLoginPin] = useState("");
+  
+  // Create state
+  const [createName, setCreateName] = useState("");
+  const [createPin, setCreatePin] = useState("");
+  
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  
+  // For "Forgot PIN" deletion
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const currentView: View = profiles.length === 0 ? "create" : view;
-
-  function goList() {
-    setView("list");
-    setSelected(null);
-    setPin("");
-    setName("");
-    setNewPin("");
+  function switchView(newView: View) {
+    setView(newView);
     setError(null);
+    setLoginPin("");
+    setCreatePin("");
     setConfirmDelete(false);
   }
 
-  async function pick(profile: Profile) {
-    setError(null);
-    // Removed the bypass. Always go to PIN screen.
-    setSelected(profile);
-    setPin("");
-    setConfirmDelete(false);
-    setView("pin");
-  }
-
-  async function handleUnlock(e: FormEvent) {
+  async function handleLogin(e: FormEvent) {
     e.preventDefault();
-    if (!selected) return;
+    setError(null);
+    
+    const trimmed = loginName.trim().toLowerCase();
+    const profile = profiles.find((p) => p.name.toLowerCase() === trimmed);
+
+    if (!profile) {
+      setError("No account found with that name.");
+      return;
+    }
+
     setBusy(true);
-    const ok = await unlock(selected.id, pin);
+    const ok = await unlock(profile.id, loginPin);
     setBusy(false);
+    
     if (!ok) {
       setError("Wrong PIN. Try again.");
-      setPin("");
+      setLoginPin("");
     }
   }
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError("Enter a name for the profile.");
-      return;
-    }
-    if (
-      profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())
-    ) {
-      setError("A profile with that name already exists.");
-      return;
-    }
+    const trimmed = createName.trim();
     
-    // 👇 Enforce 4-6 digit PIN
-    if (!newPin || newPin.length < 4) {
+    if (!trimmed) {
+      setError("Enter a name for the account.");
+      return;
+    }
+    if (profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) {
+      setError("An account with that name already exists.");
+      return;
+    }
+    if (!createPin || createPin.length < 4) {
       setError("A PIN of 4 to 6 digits is required.");
       return;
     }
     
     setBusy(true);
-    await createProfile(trimmed, newPin);
+    await createProfile(trimmed, createPin);
     setBusy(false);
   }
 
   function handleDelete() {
-    if (!selected) return;
-    deleteProfile(selected.id);
-    goList();
+    const trimmed = loginName.trim().toLowerCase();
+    const profile = profiles.find((p) => p.name.toLowerCase() === trimmed);
+    if (!profile) return;
+    deleteProfile(profile.id);
+    setConfirmDelete(false);
+    setLoginName("");
+    setLoginPin("");
   }
+
+  const loginProfileExists = profiles.some(
+    (p) => p.name.toLowerCase() === loginName.trim().toLowerCase()
+  );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -136,86 +143,52 @@ function ProfilePicker() {
             aria-hidden="true"
           />
           <h1 className="font-display text-xl font-semibold tracking-tight">
-            {currentView === "create"
-              ? "Create a profile"
-              : currentView === "pin"
-                ? `Welcome back, ${selected?.name ?? ""}`
-                : "Who's using Mizan?"}
+            {view === "create" ? "Create an account" : "Welcome to Mizan"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {currentView === "create"
-              ? "Each profile keeps its own expenses, categories and budget."
-              : currentView === "pin"
-                ? "Enter your PIN to open this profile."
-                : "Pick your profile to see your data."}
+            {view === "create"
+              ? "Set up your name and a secure PIN."
+              : "Log in with your name and PIN."}
           </p>
         </div>
 
-        {/* ------------------------------ List ------------------------------ */}
-        {currentView === "list" && (
-          <div className="space-y-2">
-            <ul className="max-h-72 space-y-2 overflow-y-auto">
-              {profiles.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => pick(p)}
-                    className="flex w-full items-center gap-3 rounded-xl border border-border/70 bg-card/40 px-3 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
-                      {p.name.slice(0, 1)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {p.name}
-                    </span>
-                    <Lock
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-label="Protected by a PIN"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full gap-1.5"
-              onClick={() => {
-                setError(null);
-                setView("create");
-              }}
-            >
-              <Plus className="size-4" />
-              New profile
-            </Button>
-          </div>
-        )}
-
-        {/* ------------------------------- PIN ------------------------------ */}
-        {currentView === "pin" && selected && (
-          <form onSubmit={handleUnlock} className="space-y-3">
+        {/* ------------------------------ LOGIN ------------------------------ */}
+        {view === "login" && (
+          <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-pin" className="text-xs">
-                PIN
-              </Label>
+              <Label htmlFor="login-name" className="text-xs">Name</Label>
               <Input
-                id="profile-pin"
+                id="login-name"
+                autoFocus
+                value={loginName}
+                onChange={(e) => {
+                  setLoginName(e.target.value);
+                  if (error) setError(null);
+                  setConfirmDelete(false);
+                }}
+                placeholder="Your name"
+                autoComplete="username"
+                className="h-10"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="login-pin" className="text-xs">PIN</Label>
+              <Input
+                id="login-pin"
                 type="password"
                 inputMode="numeric"
-                autoComplete="off"
-                autoFocus
-                value={pin}
+                autoComplete="current-password"
+                value={loginPin}
                 onChange={(e) => {
-                  setPin(cleanPin(e.target.value));
+                  setLoginPin(cleanPin(e.target.value));
                   if (error) setError(null);
                 }}
                 placeholder="••••"
                 className={cn(
-                  "h-10 text-center tracking-[0.5em]",
-                  error && "border-destructive",
+                  "h-10 tracking-[0.5em]",
+                  error && "border-destructive"
                 )}
-                aria-invalid={Boolean(error)}
               />
             </div>
 
@@ -224,82 +197,79 @@ function ProfilePicker() {
             <Button
               type="submit"
               className="w-full"
-              disabled={busy || pin.length < 4}
+              disabled={busy || !loginName.trim() || loginPin.length < 4}
             >
-              Open profile
+              Log in
             </Button>
 
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full gap-1.5"
-              onClick={goList}
-            >
-              <ArrowLeft className="size-4" />
-              Back
-            </Button>
-
-            <div className="border-t border-border/70 pt-3">
-              {confirmDelete ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    This permanently deletes the profile{" "}
-                    <span className="font-medium text-foreground">
-                      {selected.name}
-                    </span>{" "}
-                    and all of its data. It can't be undone.
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setConfirmDelete(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      className="flex-1 gap-1.5"
-                      onClick={handleDelete}
-                    >
-                      <Trash2 className="size-3.5" />
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="w-full text-center text-xs text-muted-foreground underline-offset-2 hover:text-destructive hover:underline"
-                >
-                  Forgot your PIN? Delete this profile
-                </button>
-              )}
+            <div className="text-center text-sm">
+              <span className="text-muted-foreground">Don't have an account? </span>
+              <button
+                type="button"
+                onClick={() => switchView("create")}
+                className="font-medium text-primary hover:underline underline-offset-2"
+              >
+                Sign up
+              </button>
             </div>
+
+            {/* Forgot PIN / Delete Account option */}
+            {loginProfileExists && (
+              <div className="border-t border-border/70 pt-4 mt-2">
+                {confirmDelete ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground text-center">
+                      This permanently deletes <strong>{loginName}</strong> and all data.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="flex-1 gap-1.5"
+                        onClick={handleDelete}
+                      >
+                        <Trash2 className="size-3.5" /> Delete
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="w-full text-center text-xs text-muted-foreground hover:text-destructive hover:underline"
+                  >
+                    Forgot PIN? Delete this account
+                  </button>
+                )}
+              </div>
+            )}
           </form>
         )}
 
-        {/* ----------------------------- Create ----------------------------- */}
-        {currentView === "create" && (
-          <form onSubmit={handleCreate} className="space-y-3">
+        {/* ----------------------------- CREATE ----------------------------- */}
+        {view === "create" && (
+          <form onSubmit={handleCreate} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-name" className="text-xs">
-                Name
-              </Label>
+              <Label htmlFor="create-name" className="text-xs">Name</Label>
               <Input
-                id="profile-name"
+                id="create-name"
                 autoFocus
-                value={name}
+                value={createName}
                 onChange={(e) => {
-                  setName(e.target.value);
+                  setCreateName(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="Name"
+                placeholder="Choose a name"
                 maxLength={24}
                 autoComplete="off"
                 className="h-10"
@@ -307,21 +277,21 @@ function ProfilePicker() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="profile-new-pin" className="text-xs">
+              <Label htmlFor="create-pin" className="text-xs">
                 PIN <span className="font-normal text-muted-foreground">(4–6 digits)</span>
               </Label>
               <Input
-                id="profile-new-pin"
+                id="create-pin"
                 type="password"
                 inputMode="numeric"
                 autoComplete="new-password"
-                value={newPin}
+                value={createPin}
                 onChange={(e) => {
-                  setNewPin(cleanPin(e.target.value));
+                  setCreatePin(cleanPin(e.target.value));
                   if (error) setError(null);
                 }}
                 placeholder="••••"
-                className="h-10"
+                className="h-10 tracking-[0.5em]"
               />
             </div>
 
@@ -330,23 +300,21 @@ function ProfilePicker() {
             <Button
               type="submit"
               className="w-full gap-1.5"
-              disabled={busy || !name.trim() || newPin.length < 4}
+              disabled={busy || !createName.trim() || createPin.length < 4}
             >
-              <Plus className="size-4" />
-              Create profile
+              <Plus className="size-4" /> Create account
             </Button>
 
-            {profiles.length > 0 && (
-              <Button
+            <div className="text-center text-sm">
+              <span className="text-muted-foreground">Already have an account? </span>
+              <button
                 type="button"
-                variant="ghost"
-                className="w-full gap-1.5"
-                onClick={goList}
+                onClick={() => switchView("login")}
+                className="font-medium text-primary hover:underline underline-offset-2"
               >
-                <ArrowLeft className="size-4" />
-                Back
-              </Button>
-            )}
+                Log in
+              </button>
+            </div>
           </form>
         )}
       </div>
