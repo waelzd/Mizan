@@ -14,6 +14,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "haircut", name: "Haircut", color: "#8a5a44", icon: "scissors" },
   { id: "mobile", name: "Mobile Charge", color: "#17a2b8", icon: "phone" },
   { id: "savings", name: "Money Save", color: "#4caf50", icon: "piggy-bank" },
+  { id: "computer", name: "Computer", color: "#5b6ee1", icon: "computer" },
 ];
 
 export const STATIC_CATEGORY_IDS = new Set(DEFAULT_CATEGORIES.map((c) => c.id));

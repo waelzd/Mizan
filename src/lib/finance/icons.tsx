@@ -18,6 +18,7 @@ import {
   Wifi,
   Scissors,
   PiggyBank,
+  Monitor,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,7 @@ export const ICONS: Record<string, LucideIcon> = {
   wifi: Wifi,
   scissors: Scissors,
   "piggy-bank": PiggyBank,
+  computer: Monitor,
 };
 
 export const ICON_KEYS = Object.keys(ICONS);
