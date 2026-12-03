@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Trash2, Check, Plus, AlertCircle } from "lucide-react";
+import { Trash2, Check, Plus, AlertCircle, Pencil, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useFinance, DEFAULT_CATEGORIES } from "@/lib/finance/store";
 import { CategoryIcon, ICON_KEYS } from "@/lib/finance/icons";
 import { cn } from "@/lib/utils";
+import type { Category } from "@/lib/finance/types";
 
 type CategoryManagerProps = {
   open: boolean;
@@ -35,6 +36,7 @@ const PRESET_COLORS = [
 export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   const categories = useFinance((s) => s.categories);
   const addCategory = useFinance((s) => s.addCategory);
+  const updateCategory = useFinance((s) => s.updateCategory);
   const deleteCategory = useFinance((s) => s.deleteCategory);
 
   const [name, setName] = useState("");
@@ -42,6 +44,9 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   const [icon, setIcon] = useState<string>(ICON_KEYS[0]);
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const isEditing = editingId !== null;
 
   const sortedCategories = useMemo(
     () =>
@@ -61,13 +66,32 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
     () =>
       trimmedName.length > 0 &&
       categories.some(
-        (c) => c.name.toLowerCase() === trimmedName.toLowerCase(),
+        (c) =>
+          c.id !== editingId &&
+          c.name.toLowerCase() === trimmedName.toLowerCase(),
       ),
-    [categories, trimmedName],
+    [categories, trimmedName, editingId],
   );
 
   function resetForm() {
     setName("");
+    setError(null);
+  }
+
+  function startEdit(c: Category) {
+    setEditingId(c.id);
+    setName(c.name);
+    setColor(c.color);
+    setIcon(c.icon);
+    setError(null);
+    setPendingDeleteId(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setName("");
+    setColor(PRESET_COLORS[0]);
+    setIcon(ICON_KEYS[0]);
     setError(null);
   }
 
@@ -81,6 +105,13 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
       setError("A category with that name already exists.");
       return;
     }
+
+    if (editingId) {
+      updateCategory(editingId, { name: trimmedName, color, icon });
+      cancelEdit();
+      return;
+    }
+
     addCategory({ name: trimmedName, color, icon });
     resetForm();
   }
@@ -88,6 +119,7 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   function handleDelete(id: string) {
     deleteCategory(id);
     setPendingDeleteId(null);
+    if (editingId === id) cancelEdit();
   }
 
   return (
@@ -109,7 +141,7 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
             )}
           </DialogTitle>
           <DialogDescription>
-            Create your own categories. Deleting one moves its expenses to{" "}
+            Create and edit your categories. Deleting one moves its expenses to{" "}
             <span className="font-medium text-foreground">Food</span>.
           </DialogDescription>
         </DialogHeader>
@@ -125,10 +157,14 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
               {sortedCategories.map((c) => {
                 const isDefault = DEFAULT_IDS.has(c.id);
                 const isPending = pendingDeleteId === c.id;
+                const isBeingEdited = editingId === c.id;
                 return (
                   <li
                     key={c.id}
-                    className="group flex items-center gap-3 rounded-xl border border-border/70 bg-card/40 px-3 py-2 transition-colors hover:bg-accent/40"
+                    className={cn(
+                      "group flex items-center gap-3 rounded-xl border border-border/70 bg-card/40 px-3 py-2 transition-colors hover:bg-accent/40",
+                      isBeingEdited && "border-primary/60 bg-primary/5",
+                    )}
                   >
                     <span
                       className="flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ring-black/5"
@@ -141,11 +177,7 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
                       {c.name}
                     </span>
 
-                    {isDefault ? (
-                      <span className="rounded-full border border-border/70 bg-muted/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        Default
-                      </span>
-                    ) : isPending ? (
+                    {isPending ? (
                       <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
@@ -165,15 +197,35 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
                         </Button>
                       </div>
                     ) : (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
-                        aria-label={`Delete ${c.name}`}
-                        onClick={() => setPendingDeleteId(c.id)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        {isDefault && (
+                          <span className="rounded-full border border-border/70 bg-muted/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Default
+                          </span>
+                        )}
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                          aria-label={`Edit ${c.name}`}
+                          onClick={() => startEdit(c)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+
+                        {!isDefault && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                            aria-label={`Delete ${c.name}`}
+                            onClick={() => setPendingDeleteId(c.id)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
@@ -182,13 +234,15 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
           )}
         </div>
 
-        {/* Add form — fixed at bottom */}
+        {/* Add / edit form — fixed at bottom */}
         <form
           onSubmit={handleSubmit}
           className="shrink-0 space-y-3 border-t border-border bg-muted/20 px-6 py-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">New category</h3>
+            <h3 className="text-sm font-semibold">
+              {isEditing ? "Edit category" : "New category"}
+            </h3>
 
             <div className="flex items-center gap-2 rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs">
               <span
@@ -304,14 +358,36 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
             </p>
           ) : null}
 
-          <Button
-            type="submit"
-            className="w-full gap-1.5"
-            disabled={!trimmedName || isDuplicate}
-          >
-            <Plus className="size-4" />
-            Add category
-          </Button>
+          <div className="flex gap-2">
+            {isEditing && (
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-1.5"
+                onClick={cancelEdit}
+              >
+                <X className="size-4" />
+                Cancel
+              </Button>
+            )}
+            <Button
+              type="submit"
+              className="flex-1 gap-1.5"
+              disabled={!trimmedName || isDuplicate}
+            >
+              {isEditing ? (
+                <>
+                  <Check className="size-4" />
+                  Save changes
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4" />
+                  Add category
+                </>
+              )}
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

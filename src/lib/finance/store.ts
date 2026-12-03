@@ -39,6 +39,10 @@ type FinanceState = {
   deleteExpense: (id: string) => void;
 
   addCategory: (input: Omit<Category, "id">) => void;
+  updateCategory: (
+    id: string,
+    input: Partial<Omit<Category, "id">>,
+  ) => void;
   deleteCategory: (id: string) => void;
 
   setCurrency: (currency: string) => void;
@@ -83,6 +87,13 @@ export const useFinance = create<FinanceState>()(
       addCategory: (input) =>
         set((s) => ({
           categories: [...s.categories, { ...input, id: uid() }],
+        })),
+
+      updateCategory: (id, input) =>
+        set((s) => ({
+          categories: s.categories.map((c) =>
+            c.id === id ? { ...c, ...input } : c,
+          ),
         })),
 
       deleteCategory: (id) => {
