@@ -176,17 +176,6 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
             >
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              aria-label="Reset all data"
-              title="Reset all data"
-              onClick={() => setResetOpen(true)}
-            >
-              <RotateCcw className="size-4" />
-            </Button>
           </div>
 
           <Button
@@ -224,6 +213,20 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
         }}
         onReset={() => clearBudget(monthKey)}
       />
+
+      {/* Floating reset button — fixed on the screen, outside the header */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setResetOpen(true)}
+        aria-label="Reset all data"
+        title="Reset all data"
+        className="fixed bottom-4 left-4 z-40 h-9 gap-1.5 rounded-full border-destructive/40 bg-background/90 px-3 text-xs font-medium text-destructive shadow-md backdrop-blur hover:bg-destructive hover:text-destructive-foreground"
+      >
+        <RotateCcw className="size-4" />
+        Reset
+      </Button>
 
       {/* Reset confirmation */}
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>

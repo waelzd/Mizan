@@ -166,6 +166,23 @@ export const useFinance = create<FinanceState>()(
       name: "fintrack-v1",
       version: 4,
       storage: createJSONStorage(() => localStorage),
+      // Runs on every load: guarantees all default categories exist, even if
+      // the saved data predates them or a migration didn't run.
+      merge: (persistedState, currentState) => {
+        const saved = (persistedState ?? {}) as Partial<FinanceState>;
+        const savedCategories = Array.isArray(saved.categories)
+          ? saved.categories
+          : [];
+        const savedIds = new Set(savedCategories.map((c) => c.id));
+        const missingDefaults = DEFAULT_CATEGORIES.filter(
+          (c) => !savedIds.has(c.id),
+        );
+        return {
+          ...currentState,
+          ...saved,
+          categories: [...savedCategories, ...missingDefaults],
+        };
+      },
       migrate: (persisted: any, version) => {
         if (!persisted) return persisted;
 
