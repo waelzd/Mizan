@@ -12,7 +12,6 @@ export type Profile = {
 const SESSION_KEY = "mizan-active-profile";
 const LEGACY_KEY = "fintrack-v1";
 
-/** localStorage key holding one profile's finance data. */
 export const dataKey = (profileId: string) => `fintrack-v1:${profileId}`;
 
 function uid() {
@@ -36,11 +35,10 @@ async function hashPin(pin: string, salt: string) {
 type ProfilesState = {
   profiles: Profile[];
   activeId: string | null;
-  /** true once the client has read the session (avoids SSR mismatch) */
   ready: boolean;
 
   init: () => void;
-  createProfile: (name: string, pin?: string) => Promise<string>;
+  createProfile: (name: string, pin: string) => Promise<string>; // 👈 pin is now required in the type
   unlock: (id: string, pin?: string) => Promise<boolean>;
   signOut: () => void;
   deleteProfile: (id: string) => void;
@@ -66,17 +64,15 @@ export const useProfiles = create<ProfilesState>()(
       },
 
       createProfile: async (name, pin) => {
-        const id = uid();
-        let salt: string | undefined;
-        let pinHash: string | undefined;
-
-        if (pin) {
-          salt = randomHex();
-          pinHash = await hashPin(pin, salt);
+        // 👇 Defensive check: refuse to create a profile without a PIN
+        if (!pin || pin.length < 4) {
+          throw new Error("A PIN of at least 4 digits is required.");
         }
 
-        // The very first profile adopts any data saved before profiles
-        // existed, so existing users don't lose their data.
+        const id = uid();
+        const salt = randomHex();
+        const pinHash = await hashPin(pin, salt);
+
         try {
           if (get().profiles.length === 0) {
             const legacy = localStorage.getItem(LEGACY_KEY);
@@ -95,8 +91,8 @@ export const useProfiles = create<ProfilesState>()(
             {
               id,
               name: name.trim(),
-              ...(salt !== undefined ? { salt } : {}),
-              ...(pinHash !== undefined ? { pinHash } : {}),
+              salt,
+              pinHash,
               createdAt: new Date().toISOString(),
             },
           ],
@@ -115,11 +111,14 @@ export const useProfiles = create<ProfilesState>()(
         const profile = get().profiles.find((p) => p.id === id);
         if (!profile) return false;
 
-        if (profile.pinHash && profile.salt) {
-          if (!pin) return false;
-          const hash = await hashPin(pin, profile.salt);
-          if (hash !== profile.pinHash) return false;
+        // 👇 If the profile somehow has no PIN (e.g. legacy data), reject it
+        if (!profile.pinHash || !profile.salt) {
+          return false; 
         }
+
+        if (!pin) return false;
+        const hash = await hashPin(pin, profile.salt);
+        if (hash !== profile.pinHash) return false;
 
         set({ activeId: id });
         try {
@@ -161,8 +160,6 @@ export const useProfiles = create<ProfilesState>()(
     {
       name: "mizan-profiles-v1",
       storage: createJSONStorage(() => localStorage),
-      // Only the profile list is saved. The active session lives in
-      // sessionStorage, so a new visit asks "who's using Mizan?" again.
       partialize: (s) => ({ profiles: s.profiles }),
     },
   ),

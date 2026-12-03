@@ -17,7 +17,6 @@ import { useFinance } from "@/lib/finance/store";
  * Wrap the whole app with this. Until someone picks (or creates) a profile,
  * only the "Who's using Mizan?" screen is shown.
  */
-
 export function ProfileGate({ children }: { children: ReactNode }) {
   const ready = useProfiles((s) => s.ready);
   const activeId = useProfiles((s) => s.activeId);
@@ -31,12 +30,9 @@ export function ProfileGate({ children }: { children: ReactNode }) {
     init();
   }, [init]);
 
-  // Wait for the client to read the session, so server and client HTML match.
   if (!ready) return <div className="min-h-screen bg-background" />;
-
   if (!activeId) return <ProfilePicker />;
 
-  // key → every profile gets fresh component state (forms, dialogs, etc.)
   return <Fragment key={activeId}>{children}</Fragment>;
 }
 
@@ -63,7 +59,6 @@ function ProfilePicker() {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // If the last profile was deleted, go straight to "create".
   const currentView: View = profiles.length === 0 ? "create" : view;
 
   function goList() {
@@ -78,10 +73,7 @@ function ProfilePicker() {
 
   async function pick(profile: Profile) {
     setError(null);
-    if (!profile.pinHash) {
-      await unlock(profile.id);
-      return;
-    }
+    // Removed the bypass. Always go to PIN screen.
     setSelected(profile);
     setPin("");
     setConfirmDelete(false);
@@ -113,12 +105,15 @@ function ProfilePicker() {
       setError("A profile with that name already exists.");
       return;
     }
-    if (newPin && newPin.length < 4) {
-      setError("The PIN must be 4 to 6 digits, or leave it empty.");
+    
+    // 👇 Enforce 4-6 digit PIN
+    if (!newPin || newPin.length < 4) {
+      setError("A PIN of 4 to 6 digits is required.");
       return;
     }
+    
     setBusy(true);
-    await createProfile(trimmed, newPin || undefined);
+    await createProfile(trimmed, newPin);
     setBusy(false);
   }
 
@@ -173,12 +168,10 @@ function ProfilePicker() {
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">
                       {p.name}
                     </span>
-                    {p.pinHash && (
-                      <Lock
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-label="Protected by a PIN"
-                      />
-                    )}
+                    <Lock
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-label="Protected by a PIN"
+                    />
                   </button>
                 </li>
               ))}
@@ -306,7 +299,7 @@ function ProfilePicker() {
                   setName(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="e.g. Wael"
+                placeholder="Name"
                 maxLength={24}
                 autoComplete="off"
                 className="h-10"
@@ -315,10 +308,7 @@ function ProfilePicker() {
 
             <div className="space-y-1.5">
               <Label htmlFor="profile-new-pin" className="text-xs">
-                PIN{" "}
-                <span className="font-normal text-muted-foreground">
-                  (optional, 4–6 digits)
-                </span>
+                PIN <span className="font-normal text-muted-foreground">(4–6 digits)</span>
               </Label>
               <Input
                 id="profile-new-pin"
@@ -340,7 +330,7 @@ function ProfilePicker() {
             <Button
               type="submit"
               className="w-full gap-1.5"
-              disabled={busy || !name.trim()}
+              disabled={busy || !name.trim() || newPin.length < 4}
             >
               <Plus className="size-4" />
               Create profile
