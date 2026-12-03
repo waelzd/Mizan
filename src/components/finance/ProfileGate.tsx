@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { AlertCircle, ArrowLeft, Lock, Plus, Trash2, UserPlus } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,8 +38,9 @@ export function ProfileGate({ children }: { children: ReactNode }) {
 
 type View = "login" | "create";
 
-function cleanPin(value: string) {
-  return value.replace(/\D/g, "").slice(0, 6);
+// Changed to allow any text characters, max 32 length
+function cleanPassword(value: string) {
+  return value.slice(0, 32);
 }
 
 function AuthScreen() {
@@ -52,23 +53,25 @@ function AuthScreen() {
   
   // Login state
   const [loginName, setLoginName] = useState("");
-  const [loginPin, setLoginPin] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   
   // Create state
   const [createName, setCreateName] = useState("");
-  const [createPin, setCreatePin] = useState("");
+  const [createPassword, setCreatePassword] = useState("");
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
   
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   
-  // For "Forgot PIN" deletion
+  // For "Forgot Password" deletion
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   function switchView(newView: View) {
     setView(newView);
     setError(null);
-    setLoginPin("");
-    setCreatePin("");
+    setLoginPassword("");
+    setCreatePassword("");
     setConfirmDelete(false);
   }
 
@@ -76,21 +79,22 @@ function AuthScreen() {
     e.preventDefault();
     setError(null);
     
+    // Trim and lower case for case-insensitive username matching
     const trimmed = loginName.trim().toLowerCase();
     const profile = profiles.find((p) => p.name.toLowerCase() === trimmed);
 
     if (!profile) {
-      setError("No account found with that name.");
+      setError("No account found with that username.");
       return;
     }
 
     setBusy(true);
-    const ok = await unlock(profile.id, loginPin);
+    const ok = await unlock(profile.id, loginPassword);
     setBusy(false);
     
     if (!ok) {
-      setError("Wrong PIN. Try again.");
-      setLoginPin("");
+      setError("Incorrect password. Try again.");
+      setLoginPassword("");
     }
   }
 
@@ -99,20 +103,25 @@ function AuthScreen() {
     const trimmed = createName.trim();
     
     if (!trimmed) {
-      setError("Enter a name for the account.");
+      setError("Enter a username for the account.");
       return;
     }
+    if (trimmed.includes(" ")) {
+      setError("Usernames cannot contain spaces.");
+      return;
+    }
+    // Strict unique check
     if (profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) {
-      setError("An account with that name already exists.");
+      setError("This username is already taken.");
       return;
     }
-    if (!createPin || createPin.length < 4) {
-      setError("A PIN of 4 to 6 digits is required.");
+    if (!createPassword || createPassword.length < 4) {
+      setError("A password of at least 4 characters is required.");
       return;
     }
     
     setBusy(true);
-    await createProfile(trimmed, createPin);
+    await createProfile(trimmed, createPassword);
     setBusy(false);
   }
 
@@ -123,7 +132,7 @@ function AuthScreen() {
     deleteProfile(profile.id);
     setConfirmDelete(false);
     setLoginName("");
-    setLoginPin("");
+    setLoginPassword("");
   }
 
   const loginProfileExists = profiles.some(
@@ -147,8 +156,8 @@ function AuthScreen() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {view === "create"
-              ? "Set up your name and a secure PIN."
-              : "Log in with your name and PIN."}
+              ? "Set up your username and password."
+              : "Log in with your username and password."}
           </p>
         </div>
 
@@ -156,7 +165,7 @@ function AuthScreen() {
         {view === "login" && (
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="login-name" className="text-xs">Name</Label>
+              <Label htmlFor="login-name" className="text-xs">Username</Label>
               <Input
                 id="login-name"
                 autoFocus
@@ -166,30 +175,39 @@ function AuthScreen() {
                   if (error) setError(null);
                   setConfirmDelete(false);
                 }}
-                placeholder="Your name"
+                placeholder="Your username"
                 autoComplete="username"
                 className="h-10"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="login-pin" className="text-xs">PIN</Label>
-              <Input
-                id="login-pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                value={loginPin}
-                onChange={(e) => {
-                  setLoginPin(cleanPin(e.target.value));
-                  if (error) setError(null);
-                }}
-                placeholder="••••"
-                className={cn(
-                  "h-10 tracking-[0.5em]",
-                  error && "border-destructive"
-                )}
-              />
+              <Label htmlFor="login-password" className="text-xs">Password</Label>
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showLoginPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => {
+                    setLoginPassword(cleanPassword(e.target.value));
+                    if (error) setError(null);
+                  }}
+                  placeholder="••••••••"
+                  className={cn(
+                    "h-10 pr-10",
+                    error && "border-destructive"
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword(!showLoginPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showLoginPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
 
             {error && <ErrorLine message={error} />}
@@ -197,7 +215,7 @@ function AuthScreen() {
             <Button
               type="submit"
               className="w-full"
-              disabled={busy || !loginName.trim() || loginPin.length < 4}
+              disabled={busy || !loginName.trim() || loginPassword.length < 4}
             >
               Log in
             </Button>
@@ -213,7 +231,7 @@ function AuthScreen() {
               </button>
             </div>
 
-            {/* Forgot PIN / Delete Account option */}
+            {/* Forgot Password / Delete Account option */}
             {loginProfileExists && (
               <div className="border-t border-border/70 pt-4 mt-2">
                 {confirmDelete ? (
@@ -248,7 +266,7 @@ function AuthScreen() {
                     onClick={() => setConfirmDelete(true)}
                     className="w-full text-center text-xs text-muted-foreground hover:text-destructive hover:underline"
                   >
-                    Forgot PIN? Delete this account
+                    Forgot password? Delete this account
                   </button>
                 )}
               </div>
@@ -260,16 +278,17 @@ function AuthScreen() {
         {view === "create" && (
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="create-name" className="text-xs">Name</Label>
+              <Label htmlFor="create-name" className="text-xs">Username</Label>
               <Input
                 id="create-name"
                 autoFocus
                 value={createName}
                 onChange={(e) => {
-                  setCreateName(e.target.value);
+                  // Prevent spaces in usernames
+                  setCreateName(e.target.value.replace(/\s/g, ""));
                   if (error) setError(null);
                 }}
-                placeholder="Choose a name"
+                placeholder="Your Username"
                 maxLength={24}
                 autoComplete="off"
                 className="h-10"
@@ -277,22 +296,31 @@ function AuthScreen() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="create-pin" className="text-xs">
-                PIN <span className="font-normal text-muted-foreground">(4–6 digits)</span>
+              <Label htmlFor="create-password" className="text-xs">
+                Password <span className="font-normal text-muted-foreground">(min 4 characters)</span>
               </Label>
-              <Input
-                id="create-pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                value={createPin}
-                onChange={(e) => {
-                  setCreatePin(cleanPin(e.target.value));
-                  if (error) setError(null);
-                }}
-                placeholder="••••"
-                className="h-10 tracking-[0.5em]"
-              />
+              <div className="relative">
+                <Input
+                  id="create-password"
+                  type={showCreatePassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={createPassword}
+                  onChange={(e) => {
+                    setCreatePassword(cleanPassword(e.target.value));
+                    if (error) setError(null);
+                  }}
+                  placeholder="Your Password"
+                  className="h-10 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCreatePassword(!showCreatePassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showCreatePassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
 
             {error && <ErrorLine message={error} />}
@@ -300,7 +328,7 @@ function AuthScreen() {
             <Button
               type="submit"
               className="w-full gap-1.5"
-              disabled={busy || !createName.trim() || createPin.length < 4}
+              disabled={busy || !createName.trim() || createPassword.length < 4}
             >
               <Plus className="size-4" /> Create account
             </Button>

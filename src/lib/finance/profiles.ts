@@ -3,9 +3,9 @@ import { persist, createJSONStorage } from "zustand/middleware";
 
 export type Profile = {
   id: string;
-  name: string;
+  name: string; // This holds the username
   salt?: string;
-  pinHash?: string;
+  pinHash?: string; // This holds the hashed password
   createdAt: string;
 };
 
@@ -24,8 +24,8 @@ function randomHex(bytes = 16) {
   return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function hashPin(pin: string, salt: string) {
-  const data = new TextEncoder().encode(`${salt}:${pin}`);
+async function hashPassword(password: string, salt: string) {
+  const data = new TextEncoder().encode(`${salt}:${password}`);
   const buf = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(buf), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -38,8 +38,8 @@ type ProfilesState = {
   ready: boolean;
 
   init: () => void;
-  createProfile: (name: string, pin: string) => Promise<string>; // 👈 pin is now required in the type
-  unlock: (id: string, pin?: string) => Promise<boolean>;
+  createProfile: (name: string, password: string) => Promise<string>;
+  unlock: (id: string, password?: string) => Promise<boolean>;
   signOut: () => void;
   deleteProfile: (id: string) => void;
 };
@@ -63,15 +63,14 @@ export const useProfiles = create<ProfilesState>()(
         set({ activeId: exists ? id : null, ready: true });
       },
 
-      createProfile: async (name, pin) => {
-        // 👇 Defensive check: refuse to create a profile without a PIN
-        if (!pin || pin.length < 4) {
-          throw new Error("A PIN of at least 4 digits is required.");
+      createProfile: async (name, password) => {
+        if (!password || password.length < 4) {
+          throw new Error("A password of at least 4 characters is required.");
         }
 
         const id = uid();
         const salt = randomHex();
-        const pinHash = await hashPin(pin, salt);
+        const pinHash = await hashPassword(password, salt);
 
         try {
           if (get().profiles.length === 0) {
@@ -107,17 +106,16 @@ export const useProfiles = create<ProfilesState>()(
         return id;
       },
 
-      unlock: async (id, pin) => {
+      unlock: async (id, password) => {
         const profile = get().profiles.find((p) => p.id === id);
         if (!profile) return false;
 
-        // 👇 If the profile somehow has no PIN (e.g. legacy data), reject it
         if (!profile.pinHash || !profile.salt) {
           return false; 
         }
 
-        if (!pin) return false;
-        const hash = await hashPin(pin, profile.salt);
+        if (!password) return false;
+        const hash = await hashPassword(password, profile.salt);
         if (hash !== profile.pinHash) return false;
 
         set({ activeId: id });
