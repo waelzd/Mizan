@@ -11,6 +11,7 @@ import {
   Pencil,
   RotateCcw,
   AlertTriangle,
+  LogOut, // 👈 Added LogOut icon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
 import { CURRENCIES, formatMoney } from "@/lib/finance/format";
 import { BudgetDialog } from "@/components/finance/BudgetDialog";
 import { useFinance } from "@/lib/finance/store";
+import { useProfiles } from "@/lib/finance/profiles"; // 👈 Imported profiles store
 import { cn } from "@/lib/utils";
 
 type AppHeaderProps = {
@@ -54,6 +56,9 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
   const setBudget = useFinance((s) => s.setBudget);
   const clearBudget = useFinance((s) => s.clearBudget);
   const resetAll = useFinance((s) => s.resetAll);
+
+  // 👇 Get the signOut function from profiles
+  const signOut = useProfiles((s) => s.signOut);
 
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -175,6 +180,18 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
             >
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
+
+            {/* 👇 Logout Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={signOut}
+            >
+              <LogOut className="size-4" />
+            </Button>
           </div>
 
           <Button
@@ -259,6 +276,7 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
   );
 }
 
+// ... (CurrencyDropdown remains exactly the same below)
 function CurrencyDropdown({
   value,
   onChange,
@@ -266,6 +284,7 @@ function CurrencyDropdown({
   value: string;
   onChange: (code: string) => void;
 }) {
+  // ... existing CurrencyDropdown code
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(
