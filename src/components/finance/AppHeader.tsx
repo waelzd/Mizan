@@ -10,8 +10,18 @@ import {
   DollarSign,
   Target,
   Pencil,
+  RotateCcw,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CURRENCIES, formatMoney } from "@/lib/finance/format";
 import { BudgetDialog } from "@/components/finance/BudgetDialog";
 import { useFinance } from "@/lib/finance/store";
@@ -44,8 +54,10 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
   const budgets = useFinance((s) => s.budgets);
   const setBudget = useFinance((s) => s.setBudget);
   const clearBudget = useFinance((s) => s.clearBudget);
+  const resetAll = useFinance((s) => s.resetAll);
 
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   const isDark = theme === "dark";
   const monthKey = currentMonthKey();
@@ -68,28 +80,33 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
     onAdd();
   }, [hasBudget, onAdd]);
 
+  const handleReset = useCallback(() => {
+    resetAll();
+    setResetOpen(false);
+  }, [resetAll]);
+
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
           <div className="mr-auto flex items-center gap-3">
-              <img
-      src="/favicon.png"
-      alt=""
-      width={40}
-      height={40}
-      className="size-10 object-contain"
-      aria-hidden="true"
-    />
+            <img
+              src="/favicon.png"
+              alt=""
+              width={40}
+              height={40}
+              className="size-10 object-contain"
+              aria-hidden="true"
+            />
             <div className="hidden leading-tight sm:block">
-    <p className="font-display text-base font-semibold tracking-tight sm:text-lg">
-      Mizan
-    </p>
-    <p className="hidden text-xs text-muted-foreground sm:block">
-      Know your balance
-    </p>
-  </div>
-</div>
+              <p className="font-display text-base font-semibold tracking-tight sm:text-lg">
+                Mizan
+              </p>
+              <p className="hidden text-xs text-muted-foreground sm:block">
+                Know your balance
+              </p>
+            </div>
+          </div>
 
           <div className="flex items-center gap-1 rounded-xl border border-border/70 bg-card/60 p-1 shadow-sm">
             {hasBudget ? (
@@ -159,6 +176,17 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
             >
               {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              aria-label="Reset all data"
+              title="Reset all data"
+              onClick={() => setResetOpen(true)}
+            >
+              <RotateCcw className="size-4" />
+            </Button>
           </div>
 
           <Button
@@ -196,6 +224,39 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
         }}
         onReset={() => clearBudget(monthKey)}
       />
+
+      {/* Reset confirmation */}
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="size-5 text-destructive" />
+              Reset all data?
+            </DialogTitle>
+            <DialogDescription>
+              This permanently deletes all your expenses, custom categories,
+              and budgets, and sets the currency back to USD. This can't be
+              undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setResetOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleReset}
+            >
+              Reset everything
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -265,13 +326,14 @@ function CurrencyDropdown({
         setActiveIndex((i) => (i - 1 + CURRENCIES.length) % CURRENCIES.length);
         break;
       case "Enter":
-      case " ":
+      case " ": {
         e.preventDefault();
         const activeCurrency = CURRENCIES[activeIndex];
         if (activeCurrency) {
           commit(activeCurrency.code);
         }
         break;
+      }
     }
   };
 

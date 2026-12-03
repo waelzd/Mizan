@@ -49,6 +49,8 @@ type FinanceState = {
   setTheme: (theme: Theme) => void;
   setBudget: (monthKey: string, cents: number) => void;
   clearBudget: (monthKey: string) => void;
+
+  resetAll: () => void;
 };
 
 export const useFinance = create<FinanceState>()(
@@ -146,6 +148,19 @@ export const useFinance = create<FinanceState>()(
           const { [monthKey]: _removed, ...rest } = s.budgets ?? {};
           return { budgets: rest };
         }),
+
+      /* -------------------------------- Reset ------------------------------- */
+
+      // Wipes expenses, custom categories, budgets and currency.
+      // The theme is kept, since it's a UI preference rather than data.
+      resetAll: () =>
+        set((s) => ({
+          expenses: [],
+          categories: DEFAULT_CATEGORIES,
+          budgets: {},
+          currency: "USD",
+          theme: s.theme,
+        })),
     }),
     {
       name: "fintrack-v1",
