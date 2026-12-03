@@ -175,7 +175,7 @@ function AuthScreen() {
                   if (error) setError(null);
                   setConfirmDelete(false);
                 }}
-                placeholder="Your username"
+                placeholder="Your Username"
                 autoComplete="username"
                 className="h-10"
               />
@@ -193,7 +193,7 @@ function AuthScreen() {
                     setLoginPassword(cleanPassword(e.target.value));
                     if (error) setError(null);
                   }}
-                  placeholder="••••••••"
+                  placeholder="Your Password"
                   className={cn(
                     "h-10 pr-10",
                     error && "border-destructive"
