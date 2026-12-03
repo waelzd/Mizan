@@ -60,7 +60,8 @@ export const useProfiles = create<ProfilesState>()(
         } catch {
           /* ignore */
         }
-        const exists = Boolean(id) && get().profiles.some((p) => p.id === id);
+        const exists =
+          Boolean(id) && get().profiles.some((p) => p.id === id);
         set({ activeId: exists ? id : null, ready: true });
       },
 
@@ -74,7 +75,8 @@ export const useProfiles = create<ProfilesState>()(
           pinHash = await hashPin(pin, salt);
         }
 
-        // The very first profile adopts any data saved before profiles existed.
+        // The very first profile adopts any data saved before profiles
+        // existed, so existing users don't lose their data.
         try {
           if (get().profiles.length === 0) {
             const legacy = localStorage.getItem(LEGACY_KEY);

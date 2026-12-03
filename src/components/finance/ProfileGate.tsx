@@ -11,15 +11,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useProfiles, type Profile } from "@/lib/finance/profiles";
 import { cn } from "@/lib/utils";
+import { useFinance } from "@/lib/finance/store";
 
 /**
  * Wrap the whole app with this. Until someone picks (or creates) a profile,
  * only the "Who's using Mizan?" screen is shown.
  */
+
 export function ProfileGate({ children }: { children: ReactNode }) {
   const ready = useProfiles((s) => s.ready);
   const activeId = useProfiles((s) => s.activeId);
   const init = useProfiles((s) => s.init);
+
+  useEffect(() => {
+    if (activeId) useFinance.persist.rehydrate();
+  }, [activeId]);
 
   useEffect(() => {
     init();
@@ -101,7 +107,9 @@ function ProfilePicker() {
       setError("Enter a name for the profile.");
       return;
     }
-    if (profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) {
+    if (
+      profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())
+    ) {
       setError("A profile with that name already exists.");
       return;
     }
