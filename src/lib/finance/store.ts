@@ -11,6 +11,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "food", name: "Food", color: "#e0484b", icon: "utensils" },
   { id: "health", name: "Health", color: "#2ba88a", icon: "health" },
   { id: "transport", name: "Transport", color: "#d64f8d", icon: "car" },
+  { id: "haircut", name: "Haircut", color: "#8a5a44", icon: "scissors" },
+  { id: "mobile", name: "Mobile Charge", color: "#17a2b8", icon: "smartphone" },
+  { id: "savings", name: "Money Save", color: "#4caf50", icon: "piggy-bank" },
 ];
 
 export const STATIC_CATEGORY_IDS = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
@@ -134,9 +137,9 @@ export const useFinance = create<FinanceState>()(
         }),
     }),
     {
-  name: "fintrack-v1",
-  version: 3,
-  storage: createJSONStorage(() => localStorage),
+      name: "fintrack-v1",
+      version: 4,
+      storage: createJSONStorage(() => localStorage),
       migrate: (persisted: any, version) => {
         if (!persisted) return persisted;
 
@@ -173,6 +176,16 @@ export const useFinance = create<FinanceState>()(
           ) {
             persisted.budgets = {};
           }
+        }
+
+        if (version < 4) {
+          // Add the new default categories (haircut, mobile, savings)
+          // for users who already have saved data.
+          const existing = new Set(
+            (persisted.categories ?? []).map((c: Category) => c.id),
+          );
+          const missing = DEFAULT_CATEGORIES.filter((c) => !existing.has(c.id));
+          persisted.categories = [...(persisted.categories ?? []), ...missing];
         }
 
         return persisted;
