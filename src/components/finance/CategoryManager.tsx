@@ -40,8 +40,8 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   const deleteCategory = useFinance((s) => s.deleteCategory);
 
   const [name, setName] = useState("");
-  const [color, setColor] = useState(PRESET_COLORS[0]);
-  const [icon, setIcon] = useState<string>(ICON_KEYS[0]);
+  const [color, setColor] = useState<string>(PRESET_COLORS[0] ?? "#2ba88a");
+  const [icon, setIcon] = useState<string>(ICON_KEYS[0] ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -90,8 +90,8 @@ export function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   function cancelEdit() {
     setEditingId(null);
     setName("");
-    setColor(PRESET_COLORS[0]);
-    setIcon(ICON_KEYS[0]);
+    setColor(PRESET_COLORS[0] ?? "#2ba88a");
+    setIcon(ICON_KEYS[0] ?? "");
     setError(null);
   }
 
