@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Moon,
   Sun,
-  Wallet,
   Plus,
   Tags,
   Check,
@@ -250,11 +249,7 @@ export function AppHeader({ onAdd, onManageCategories }: AppHeaderProps) {
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleReset}
-            >
+            <Button type="button" variant="destructive" onClick={handleReset}>
               Reset everything
             </Button>
           </DialogFooter>
