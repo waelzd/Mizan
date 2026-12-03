@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Category, Expense, Theme } from "./types";
 import { convertCurrency } from "./format";
-import { dataKey, useProfiles } from "./profiles";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "housing", name: "Housing", color: "#7c5cd6", icon: "home" },
@@ -61,49 +60,6 @@ type FinanceState = {
 
   resetAll: () => void;
 };
-
-/* -------------------------------------------------------------------------- */
-/*  Per-profile storage                                                        */
-/* -------------------------------------------------------------------------- */
-
-/**
- * zustand's persist adapter, but scoped to the active profile's localStorage
- * key. Every read/write resolves the profile id at call time, so switching
- * profiles (followed by rehydrate()) transparently swaps the data.
- */
-const profileStorage = {
-  getItem: (_name: string): string | null => {
-    try {
-      const active = useProfiles.getState().activeId;
-      if (!active) return null;
-      return localStorage.getItem(dataKey(active));
-    } catch {
-      return null;
-    }
-  },
-  setItem: (_name: string, value: string): void => {
-    try {
-      const active = useProfiles.getState().activeId;
-      if (!active) return;
-      localStorage.setItem(dataKey(active), value);
-    } catch {
-      /* ignore quota / private-mode errors */
-    }
-  },
-  removeItem: (_name: string): void => {
-    try {
-      const active = useProfiles.getState().activeId;
-      if (!active) return;
-      localStorage.removeItem(dataKey(active));
-    } catch {
-      /* ignore */
-    }
-  },
-};
-
-/* -------------------------------------------------------------------------- */
-/*  Store                                                                      */
-/* -------------------------------------------------------------------------- */
 
 export const useFinance = create<FinanceState>()(
   persist(
@@ -203,7 +159,7 @@ export const useFinance = create<FinanceState>()(
 
       /* -------------------------------- Reset ------------------------------- */
 
-      // Wipes this profile's expenses, custom categories, budgets and currency.
+      // Wipes expenses, custom categories, budgets and currency.
       // The theme is kept, since it's a UI preference rather than data.
       resetAll: () =>
         set((s) => ({
@@ -215,14 +171,9 @@ export const useFinance = create<FinanceState>()(
         })),
     }),
     {
-      // `name` is required by the persist middleware but is ignored by our
-      // custom storage, which resolves the real key from the active profile.
-      name: "fintrack-profile",
+      name: "fintrack-v1",
       version: 4,
-      storage: createJSONStorage(() => profileStorage),
-      // Don't hydrate on module load — wait for ProfileGate to call
-      // useFinance.persist.rehydrate() after a profile is unlocked.
-      skipHydration: true,
+      storage: createJSONStorage(() => localStorage),
       // Runs on every load: guarantees all default categories exist, even if
       // the saved data predates them or a migration didn't run.
       merge: (persistedState, currentState) => {
@@ -244,15 +195,12 @@ export const useFinance = create<FinanceState>()(
           const key = norm(c.name);
           const match = DEFAULT_CATEGORIES.find(
             (d) =>
-              norm(d.name) === key ||
-              (DEFAULT_ALIASES[d.id] ?? []).includes(key),
+              norm(d.name) === key || (DEFAULT_ALIASES[d.id] ?? []).includes(key),
           );
           if (match) remap.set(c.id, match.id);
         }
 
-        const keptCategories = savedCategories.filter(
-          (c) => !remap.has(c.id),
-        );
+        const keptCategories = savedCategories.filter((c) => !remap.has(c.id));
         const keptIds = new Set(keptCategories.map((c) => c.id));
         const missingDefaults = DEFAULT_CATEGORIES.filter(
           (c) => !keptIds.has(c.id),
@@ -299,7 +247,10 @@ export const useFinance = create<FinanceState>()(
         }
 
         if (version < 3) {
-          if (!persisted.budgets || typeof persisted.budgets !== "object") {
+          if (
+            !persisted.budgets ||
+            typeof persisted.budgets !== "object"
+          ) {
             persisted.budgets = {};
           }
         }
@@ -310,13 +261,8 @@ export const useFinance = create<FinanceState>()(
           const existing = new Set(
             (persisted.categories ?? []).map((c: Category) => c.id),
           );
-          const missing = DEFAULT_CATEGORIES.filter(
-            (c) => !existing.has(c.id),
-          );
-          persisted.categories = [
-            ...(persisted.categories ?? []),
-            ...missing,
-          ];
+          const missing = DEFAULT_CATEGORIES.filter((c) => !existing.has(c.id));
+          persisted.categories = [...(persisted.categories ?? []), ...missing];
         }
 
         return persisted;
