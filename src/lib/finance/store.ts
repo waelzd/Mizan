@@ -12,7 +12,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "health", name: "Health", color: "#2ba88a", icon: "health" },
   { id: "transport", name: "Transport", color: "#d64f8d", icon: "car" },
   { id: "haircut", name: "Haircut", color: "#8a5a44", icon: "scissors" },
-  { id: "mobile", name: "Mobile Charge", color: "#17a2b8", icon: "smartphone" },
+  { id: "mobile", name: "Mobile Charge", color: "#17a2b8", icon: "phone" },
   { id: "savings", name: "Money Save", color: "#4caf50", icon: "piggy-bank" },
 ];
 

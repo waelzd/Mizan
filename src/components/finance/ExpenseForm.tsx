@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { format, parseISO, subDays } from "date-fns";
-import { AlertCircle, Calendar as CalendarIcon, Check } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar as CalendarIcon,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -260,8 +266,11 @@ export function ExpenseForm({ open, onOpenChange, editing }: ExpenseFormProps) {
                       day_hidden: "invisible",
                     }}
                     components={{
-                      IconLeft: () => <ChevronLeft className="size-4" />,
-                      IconRight: () => <ChevronRight className="size-4" />,
+                      Chevron: ({ className, orientation, ...props }) => {
+                        const Icon =
+                          orientation === "left" ? ChevronLeft : ChevronRight;
+                        return <Icon className={cn("size-4", className)} {...props} />;
+                      },
                     }}
                   />
 
@@ -309,7 +318,7 @@ export function ExpenseForm({ open, onOpenChange, editing }: ExpenseFormProps) {
             <div
               role="radiogroup"
               aria-label="Category"
-              className="grid max-h-44 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5"
+              className="grid max-h-60 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5"
             >
               {categories.map((c) => {
                 const selected = c.id === categoryId;

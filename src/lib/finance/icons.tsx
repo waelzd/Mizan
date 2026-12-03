@@ -16,6 +16,8 @@ import {
   Baby,
   Smartphone,
   Wifi,
+  Scissors,
+  PiggyBank,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +39,8 @@ export const ICONS: Record<string, LucideIcon> = {
   baby: Baby,
   phone: Smartphone,
   wifi: Wifi,
+  scissors: Scissors,
+  "piggy-bank": PiggyBank,
 };
 
 export const ICON_KEYS = Object.keys(ICONS);
